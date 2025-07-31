@@ -1,0 +1,16 @@
+{
+  "name": "discord-x-bot",
+  "version": "0.1.0",
+  "description": "Discord bot that fetches X posts via RSS and posts to Discord",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "author": "Rook",
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.15.3",
+    "rss-parser": "^3.13.0",
+    "dotenv": "^16.4.5"
+  }
+}
