@@ -14,7 +14,7 @@ const parser = new Parser()
 const feedConfigs = new Map()
 const processedPosts = new Set()
 const postClicks = new Map()
-const POLL_INTERVAL = 60 * 1000
+const POLL_INTERVAL = 5 * 60 * 1000
 
 async function pollFeeds() {
   try {
@@ -23,7 +23,7 @@ async function pollFeeds() {
         try {
           const feed = await parser.parseURL(config.rssUrl)
 
-          for (const item of feed.items.slice(0, 3)) {
+          for (const item of feed.items.slice(0, 1)) {
             const postId = item.guid || item.link
             if (processedPosts.has(postId)) continue
 
@@ -51,7 +51,7 @@ async function postToDiscord(config, item) {
       .addComponents(
         new ButtonBuilder()
           .setCustomId(`view_post_${xLink}`)
-          .setLabel('💚 Engage Here')
+          .setLabel('≡ƒÆÜ Engage Here')
           .setStyle(ButtonStyle.Success)
       )
 
@@ -124,7 +124,7 @@ client.on('interactionCreate', async (interaction) => {
     if (interaction.isCommand() && interaction.commandName === 'setup') {
       if (!interaction.member.permissions.has('Administrator')) {
         await interaction.reply({
-          content: '❌ Only administrators can use this command.',
+          content: 'Γ¥î Only administrators can use this command.',
           flags: 64
         })
         return
@@ -158,7 +158,7 @@ client.on('interactionCreate', async (interaction) => {
       }
       feedConfigs.get(interaction.guildId).push(config)
 
-      let responseText = `✅ RSS feed setup complete!\n**Feed:** ${rssUrl}\n**Channel:** <#${channel.id}>\n**Options:** ${options}`
+      let responseText = `Γ£à RSS feed setup complete!\n**Feed:** ${rssUrl}\n**Channel:** <#${channel.id}>\n**Options:** ${options}`
       if (role) {
         responseText += `\n**Role mentions:** <@&${role.id}>`
       }
@@ -173,7 +173,7 @@ client.on('interactionCreate', async (interaction) => {
         console.log(`Feed validated: ${testFeed.title}`)
       } catch (error) {
         await interaction.followUp({
-          content: '⚠️ Warning: Could not validate RSS feed. Please check the URL.',
+          content: 'ΓÜá∩╕Å Warning: Could not validate RSS feed. Please check the URL.',
           flags: 64
         })
       }
@@ -190,32 +190,32 @@ client.on('interactionCreate', async (interaction) => {
       }
 
       const isFirstClick = !postData.viewers.has(userId)
-      
+
       if (isFirstClick) {
         postData.viewers.add(userId)
-        
+
         const viewersList = Array.from(postData.viewers).map(id => `<@${id}>`).join(', ')
-        
+
         try {
           const channel = await client.channels.fetch(postData.channelId)
           const message = await channel.messages.fetch(postData.messageId)
-          
+
           let updatedContent = message.content
-          if (updatedContent.includes('👀 **Viewed by:**')) {
-            updatedContent = updatedContent.replace(/👀 \*\*Viewed by:\*\* .+/g, `👀 **Viewed by:** ${viewersList}`)
+          if (updatedContent.includes('≡ƒæÇ **Viewed by:**')) {
+            updatedContent = updatedContent.replace(/≡ƒæÇ \*\*Viewed by:\*\* .+/g, `≡ƒæÇ **Viewed by:** ${viewersList}`)
           } else {
-            updatedContent = `${updatedContent}\n\n👀 **Viewed by:** ${viewersList}`
+            updatedContent = `${updatedContent}\n\n≡ƒæÇ **Viewed by:** ${viewersList}`
           }
-          
+
           await message.edit({
             content: updatedContent,
             components: message.components
           })
-          
+
           if (postData.logChannelId) {
             try {
               const logChannel = await client.channels.fetch(postData.logChannelId)
-              await logChannel.send(`👀 <@${userId}> viewed: ${xLink}`)
+              await logChannel.send(`≡ƒæÇ <@${userId}> viewed: ${xLink}`)
             } catch (error) {
               console.error('Error logging to channel:', error)
             }
@@ -225,7 +225,7 @@ client.on('interactionCreate', async (interaction) => {
         }
       }
 
-      await interaction.reply({ 
+      await interaction.reply({
         content: `Click here to view the post: ${xLink}`,
         flags: 64
       })
