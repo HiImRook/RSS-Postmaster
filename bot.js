@@ -16,6 +16,17 @@ const processedPosts = new Set()
 const postClicks = new Map()
 const POLL_INTERVAL = 5 * 60 * 1000
 
+function cleanupOldPosts() {
+  const now = Date.now()
+  const ONE_HOUR = 60 * 60 * 1000
+  
+  for (const [link, data] of postClicks) {
+    if (now - data.timestamp > ONE_HOUR) {
+      postClicks.delete(link)
+    }
+  }
+}
+
 async function pollFeeds() {
   try {
     for (const [guildId, configs] of feedConfigs) {
@@ -35,6 +46,12 @@ async function pollFeeds() {
         }
       }
     }
+    
+    if (processedPosts.size > 1000) {
+      const entries = Array.from(processedPosts)
+      processedPosts.clear()
+      entries.slice(-500).forEach(id => processedPosts.add(id))
+    }
   } catch (error) {
     console.error('Feed polling error:', error)
   }
@@ -51,7 +68,7 @@ async function postToDiscord(config, item) {
       .addComponents(
         new ButtonBuilder()
           .setCustomId(`view_post_${xLink}`)
-          .setLabel('≡ƒÆÜ Engage Here')
+          .setLabel('🟢 Engage Here')
           .setStyle(ButtonStyle.Success)
       )
 
@@ -65,7 +82,7 @@ async function postToDiscord(config, item) {
       components: [button]
     })
 
-    postClicks.set(xLink, { messageId: message.id, channelId: channel.id, viewers: new Set(), logChannelId: config.logChannelId })
+    postClicks.set(xLink, { messageId: message.id, channelId: channel.id, viewers: new Set(), logChannelId: config.logChannelId, timestamp: Date.now() })
 
     console.log(`Posted to ${channel.name}: ${item.title || 'Untitled post'}`)
   } catch (error) {
@@ -108,6 +125,7 @@ client.once('ready', async () => {
     console.log('Slash command registered')
 
     setInterval(pollFeeds, POLL_INTERVAL)
+    setInterval(cleanupOldPosts, 30 * 60 * 1000)
     console.log('RSS feed polling started')
 
     client.user.setPresence({
@@ -124,7 +142,7 @@ client.on('interactionCreate', async (interaction) => {
     if (interaction.isCommand() && interaction.commandName === 'setup') {
       if (!interaction.member.permissions.has('Administrator')) {
         await interaction.reply({
-          content: 'Γ¥î Only administrators can use this command.',
+          content: '❌ Only administrators can use this command.',
           flags: 64
         })
         return
@@ -158,7 +176,7 @@ client.on('interactionCreate', async (interaction) => {
       }
       feedConfigs.get(interaction.guildId).push(config)
 
-      let responseText = `Γ£à RSS feed setup complete!\n**Feed:** ${rssUrl}\n**Channel:** <#${channel.id}>\n**Options:** ${options}`
+      let responseText = `✅ RSS feed setup complete!\n**Feed:** ${rssUrl}\n**Channel:** <#${channel.id}>\n**Options:** ${options}`
       if (role) {
         responseText += `\n**Role mentions:** <@&${role.id}>`
       }
@@ -173,19 +191,28 @@ client.on('interactionCreate', async (interaction) => {
         console.log(`Feed validated: ${testFeed.title}`)
       } catch (error) {
         await interaction.followUp({
-          content: 'ΓÜá∩╕Å Warning: Could not validate RSS feed. Please check the URL.',
+          content: '⚠️ Warning: Could not validate RSS feed. Please check the URL.',
           flags: 64
         })
       }
     }
 
     if (interaction.isButton() && interaction.customId.startsWith('view_post_')) {
+      if (interaction.replied || interaction.deferred) return
+      
+      try {
+        await interaction.deferReply({ flags: 64 })
+      } catch (deferError) {
+        console.error('Interaction expired or invalid:', deferError.message)
+        return
+      }
+      
       const xLink = interaction.customId.replace('view_post_', '')
       const userId = interaction.user.id
 
       const postData = postClicks.get(xLink)
       if (!postData) {
-        await interaction.reply({ content: 'Post data not found.', flags: 64 })
+        await interaction.editReply({ content: 'Post data not found.' })
         return
       }
 
@@ -201,10 +228,10 @@ client.on('interactionCreate', async (interaction) => {
           const message = await channel.messages.fetch(postData.messageId)
 
           let updatedContent = message.content
-          if (updatedContent.includes('≡ƒæÇ **Viewed by:**')) {
-            updatedContent = updatedContent.replace(/≡ƒæÇ \*\*Viewed by:\*\* .+/g, `≡ƒæÇ **Viewed by:** ${viewersList}`)
+          if (updatedContent.includes('👀 **Viewed by:**')) {
+            updatedContent = updatedContent.replace(/👀 \*\*Viewed by:\*\* .+/g, `👀 **Viewed by:** ${viewersList}`)
           } else {
-            updatedContent = `${updatedContent}\n\n≡ƒæÇ **Viewed by:** ${viewersList}`
+            updatedContent = `${updatedContent}\n\n👀 **Viewed by:** ${viewersList}`
           }
 
           await message.edit({
@@ -215,7 +242,7 @@ client.on('interactionCreate', async (interaction) => {
           if (postData.logChannelId) {
             try {
               const logChannel = await client.channels.fetch(postData.logChannelId)
-              await logChannel.send(`≡ƒæÇ <@${userId}> viewed: ${xLink}`)
+              await logChannel.send(`👀 <@${userId}> viewed: ${xLink}`)
             } catch (error) {
               console.error('Error logging to channel:', error)
             }
@@ -225,19 +252,22 @@ client.on('interactionCreate', async (interaction) => {
         }
       }
 
-      await interaction.reply({
-        content: `Click here to view the post: ${xLink}`,
-        flags: 64
+      await interaction.editReply({
+        content: `Click here to view the post: ${xLink}`
       })
     }
 
   } catch (error) {
-    console.error('Interaction error:', error)
+    console.error('Interaction error:', error.message)
     if (!interaction.replied && !interaction.deferred) {
-      await interaction.reply({
-        content: 'An error occurred while processing your request.',
-        flags: 64
-      })
+      try {
+        await interaction.reply({
+          content: 'An error occurred while processing your request.',
+          flags: 64
+        })
+      } catch (followupError) {
+        console.error('Interaction expired:', followupError.message)
+      }
     }
   }
 })
