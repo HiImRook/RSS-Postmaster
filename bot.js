@@ -18,10 +18,10 @@ const POLL_INTERVAL = 5 * 60 * 1000
 
 function cleanupOldPosts() {
   const now = Date.now()
-  const ONE_HOUR = 60 * 60 * 1000
+  const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000
   
   for (const [link, data] of postClicks) {
-    if (now - data.timestamp > ONE_HOUR) {
+    if (now - data.timestamp > TWO_WEEKS) {
       postClicks.delete(link)
     }
   }
